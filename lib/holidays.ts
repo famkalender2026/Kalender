@@ -1,5 +1,5 @@
-// Feste Feiertage mit genauer Bundesland-Zuordnung
-export const FIXED_HOLIDAYS: Record<string, { name: string; states: string[] }> = {
+// Alle Feiertage mit Bundesland-Zuordnung
+export const HOLIDAYS: Record<string, { name: string; states: string[] }> = {
   // Bundesweite Feiertage
   "01-01": { name: "Neujahr", states: ["alle"] },
   "05-01": { name: "Tag der Arbeit", states: ["alle"] },
@@ -9,10 +9,10 @@ export const FIXED_HOLIDAYS: Record<string, { name: string; states: string[] }> 
   
   // Regionale Feiertage
   "01-06": { name: "Heilige Drei Könige", states: ["BW", "BY", "ST"] },
-  "03-08": { name: "Internationaler Frauentag", states: ["BE", "MV"] },
+  "03-08": { name: "Frauentag", states: ["BE", "MV"] },
   "08-15": { name: "Mariä Himmelfahrt", states: ["BY", "SL"] },
   "10-31": { name: "Reformationstag", states: ["BB", "MV", "SN", "ST", "TH"] },
-  "11-01": { name: "Allerheiligen", states: ["BW", "BY", "NW", "RP", "SL"] }, // ✅ Allerheiligen korrekt
+  "11-01": { name: "Allerheiligen", states: ["BW", "BY", "NW", "RP", "SL"] },
   "11-20": { name: "Buß- und Bettag", states: ["SN"] },
 }
 
@@ -67,6 +67,7 @@ export function getMovableHolidays(year: number): Record<string, { name: string;
   return holidays
 }
 
+// Cache für Feiertage
 let holidaysCache: Record<number, Record<string, { name: string; states: string[] }>> = {}
 
 export function fetchHolidaysForYear(year: number): Record<string, { name: string; states: string[] }> {
@@ -74,10 +75,12 @@ export function fetchHolidaysForYear(year: number): Record<string, { name: strin
   
   const holidaysByDate: Record<string, { name: string; states: string[] }> = {}
   
-  Object.entries(FIXED_HOLIDAYS).forEach(([key, holiday]) => {
+  // Feste Feiertage
+  Object.entries(HOLIDAYS).forEach(([key, holiday]) => {
     holidaysByDate[key] = { name: holiday.name, states: [...holiday.states] }
   })
   
+  // Bewegliche Feiertage
   const movable = getMovableHolidays(year)
   Object.entries(movable).forEach(([date, holiday]) => {
     if (!holidaysByDate[date]) {
@@ -94,7 +97,8 @@ export function fetchHolidaysForYear(year: number): Record<string, { name: strin
   return holidaysByDate
 }
 
-export function getHolidaysForDate(date: Date, selectedStates: string[]): { name: string; states: string[] }[] {
+// Feiertage für ein Datum holen (alle Bundesländer anzeigen)
+export function getHolidaysForDate(date: Date): { name: string; states: string[] }[] {
   const year = date.getFullYear()
   const key = `${date.getMonth() + 1}-${date.getDate()}`
   const holidays = fetchHolidaysForYear(year)
@@ -102,32 +106,19 @@ export function getHolidaysForDate(date: Date, selectedStates: string[]): { name
   
   if (!holiday) return []
   
-  // Wenn "alle" ausgewählt ist, zeige den Feiertag mit allen Bundesländern
-  if (selectedStates.includes("alle")) {
-    // Bei bundesweiten Feiertagen nur einen Eintrag
-    if (holiday.states.length === 1 && holiday.states[0] === "alle") {
-      return [{ name: holiday.name, states: ["alle"] }]
-    }
-    // Bei regionalen Feiertagen alle Bundesländer anzeigen, die diesen Feiertag haben
-    return [{ name: holiday.name, states: holiday.states.filter(s => s !== "alle") }]
-  }
-  
-  // Gefilterte Auswahl
-  const matchingStates = holiday.states.filter(s => s === "alle" || selectedStates.includes(s))
-  if (matchingStates.length === 0) return []
-  
-  // Wenn bundesweit und ausgewählt
-  if (matchingStates.includes("alle")) {
+  // Bei bundesweiten Feiertagen nur einen Eintrag
+  if (holiday.states.length === 1 && holiday.states[0] === "alle") {
     return [{ name: holiday.name, states: ["alle"] }]
   }
   
-  return [{ name: holiday.name, states: matchingStates }]
+  // Bei regionalen Feiertagen alle Bundesländer anzeigen
+  return [{ name: holiday.name, states: holiday.states.filter(s => s !== "alle") }]
 }
 
 export const STATE_NAMES: Record<string, string> = {
-  BW: "Baden-Württemberg", BY: "Bayern", BE: "Berlin", BB: "Brandenburg",
-  HB: "Bremen", HH: "Hamburg", HE: "Hessen", MV: "Mecklenburg-Vorpommern",
-  NI: "Niedersachsen", NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz",
-  SL: "Saarland", SN: "Sachsen", ST: "Sachsen-Anhalt", SH: "Schleswig-Holstein",
-  TH: "Thüringen", alle: "Deutschlandweit",
+  BY: "Bayern", SN: "Sachsen", BB: "Brandenburg", BW: "Baden-Württemberg",
+  ST: "Sachsen-Anhalt", TH: "Thüringen", MV: "Mecklenburg-Vorpommern",
+  NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz", SL: "Saarland",
+  HE: "Hessen", NI: "Niedersachsen", HH: "Hamburg", HB: "Bremen",
+  BE: "Berlin", SH: "Schleswig-Holstein", alle: "Deutschlandweit",
 }
