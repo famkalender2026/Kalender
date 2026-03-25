@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from 'next/server'
+
+export async function POST(req: NextRequest) {
+  try {
+    const { url } = await req.json()
+    if (!url) return NextResponse.json({ error: 'Keine URL angegeben' }, { status: 400 })
+
+    // Seite laden
+    const pageRes = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RecipeBot/1.0)' },
+    })
+    if (!pageRes.ok) throw new Error('Seite konnte nicht geladen werden')
+
+    const html = await pageRes.text()
+    // HTML grob bereinigen (nur Text, max 8000 Zeichen)
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 8000)
+
+    // Claude API aufrufen
+    const claudeRes = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': process.env.ANTHROPIC_API_KEY || '',
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        messages: [{
+          role: 'user',
+          content: `Extrahiere den Rezeptnamen und alle Zutaten aus diesem Rezepttext. 
+Antworte NUR mit validem JSON, ohne Markdown-Backticks, in diesem Format:
+{
+  "title": "Rezeptname",
+  "items": [
+    { "name": "Zutatname", "quantity": 2, "unit": "Stk" },
+    { "name": "Mehl", "quantity": 200, "unit": "g" }
+  ]
+}
+Erlaubte Einheiten: Stk, g, kg, ml, L, EL, TL, Pck, Bund, Dose, Glas
+Falls keine Menge angegeben: quantity = 1, unit = "Stk"
+Zutatnamen auf Deutsch, ohne Zusätze wie "gehackt" oder "gewürfelt".
+
+Rezepttext:
+${text}`,
+        }],
+      }),
+    })
+
+    if (!claudeRes.ok) {
+      const err = await claudeRes.json()
+      throw new Error(err.error?.message || 'KI-Fehler')
+    }
+
+    const claudeData = await claudeRes.json()
+    const raw = claudeData.content?.[0]?.text || '{}'
+    const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim())
+
+    return NextResponse.json(parsed)
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Unbekannter Fehler' }, { status: 500 })
+  }
+}

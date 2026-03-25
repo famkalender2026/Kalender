@@ -319,10 +319,10 @@ export default function Home() {
                     <button onClick={() => setCurrentDate(new Date(currentYear, currentMonth + 1, 1))} className="w-6 h-6 rounded-full bg-white/80 flex items-center justify-center text-xs hover:bg-white">→</button>
                   </div>
                 </div>
-                <div className="grid grid-cols-7 gap-0.5 text-center text-xs">
-                  {['M', 'D', 'M', 'D', 'F', 'S', 'S'].map(d => (
-                    <span key={d} className="text-gray-400 py-1">{d}</span>
-                  ))}
+               <div className="grid grid-cols-7 gap-0.5 text-center text-xs">
+  {['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((d, idx) => (
+    <span key={`weekday-abbr-${idx}`} className="text-gray-400 py-1">{d}</span>
+  ))}
                   {Array.from({ length: new Date(currentYear, currentMonth + 1, 0).getDate() }).map((_, i) => {
                     const dayNum = i + 1
                     const hasEvent = events.some(e => new Date(e.start_time).getDate() === dayNum && new Date(e.start_time).getMonth() === currentMonth)
@@ -399,7 +399,7 @@ export default function Home() {
               <div className="glass-card-master p-5">
                 <div className="grid grid-cols-7 gap-1 mb-3">
                   {weekdays.map((day, i) => (
-                    <div key={day} className={`text-center font-medium py-2 text-sm rounded-full ${i === 5 || i === 6 ? 'text-blue-500' : 'text-gray-500'}`}>
+                    <div key={`weekday-${i}`} className={`text-center font-medium py-2 text-sm rounded-full ${i === 5 || i === 6 ? 'text-blue-500' : 'text-gray-500'}`}>
                       {day}
                     </div>
                   ))}

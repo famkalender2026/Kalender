@@ -1,22 +1,23 @@
 // Alle Feiertage mit Bundesland-Zuordnung
+// Format: "MM-DD" (Monat-Tag, zweistellig)
 export const HOLIDAYS: Record<string, { name: string; states: string[] }> = {
   // Bundesweite Feiertage
-  "01-01": { name: "Neujahr", states: ["alle"] },
-  "05-01": { name: "Tag der Arbeit", states: ["alle"] },
-  "10-03": { name: "Tag der Deutschen Einheit", states: ["alle"] },
-  "12-25": { name: "1. Weihnachtstag", states: ["alle"] },
-  "12-26": { name: "2. Weihnachtstag", states: ["alle"] },
-  
+  "01-01": { name: "Neujahr",                    states: ["alle"] },
+  "05-01": { name: "Tag der Arbeit",              states: ["alle"] },
+  "10-03": { name: "Tag der Deutschen Einheit",   states: ["alle"] },
+  "12-25": { name: "1. Weihnachtstag",            states: ["alle"] },
+  "12-26": { name: "2. Weihnachtstag",            states: ["alle"] },
+
   // Regionale Feiertage
-  "01-06": { name: "Heilige Drei Könige", states: ["BW", "BY", "ST"] },
-  "03-08": { name: "Frauentag", states: ["BE", "MV"] },
-  "08-15": { name: "Mariä Himmelfahrt", states: ["BY", "SL"] },
-  "10-31": { name: "Reformationstag", states: ["BB", "MV", "SN", "ST", "TH"] },
-  "11-01": { name: "Allerheiligen", states: ["BW", "BY", "NW", "RP", "SL"] },
-  "11-20": { name: "Buß- und Bettag", states: ["SN"] },
+  "01-06": { name: "Heilige Drei Könige",   states: ["BW", "BY", "ST"] },
+  "03-08": { name: "Frauentag",             states: ["BE", "MV"] },
+  "08-15": { name: "Mariä Himmelfahrt",     states: ["BY", "SL"] },
+  "10-31": { name: "Reformationstag",       states: ["BB", "MV", "SN", "ST", "TH", "HB", "HH", "NI", "SH"] },
+  "11-01": { name: "Allerheiligen",         states: ["BW", "BY", "NW", "RP", "SL"] },
+  "11-20": { name: "Buß- und Bettag",       states: ["SN"] },
 }
 
-// Ostern berechnen
+// Ostern berechnen (Gaußsche Osterformel)
 function getEasterDate(year: number): Date {
   const a = year % 19
   const b = Math.floor(year / 100)
@@ -35,90 +36,92 @@ function getEasterDate(year: number): Date {
   return new Date(year, month - 1, day)
 }
 
-function formatDateKey(date: Date): string {
-  return `${date.getMonth() + 1}-${date.getDate()}`
+// Datum → "MM-DD" (immer zweistellig, damit der Key passt)
+function formatKey(date: Date): string {
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  const dd = String(date.getDate()).padStart(2, '0')
+  return `${mm}-${dd}`
 }
 
 // Bewegliche Feiertage
 export function getMovableHolidays(year: number): Record<string, { name: string; states: string[] }> {
   const easter = getEasterDate(year)
-  const holidays: Record<string, { name: string; states: string[] }> = {}
-  
-  const goodFriday = new Date(easter)
-  goodFriday.setDate(easter.getDate() - 2)
-  holidays[formatDateKey(goodFriday)] = { name: "Karfreitag", states: ["alle"] }
-  
-  const easterMonday = new Date(easter)
-  easterMonday.setDate(easter.getDate() + 1)
-  holidays[formatDateKey(easterMonday)] = { name: "Ostermontag", states: ["alle"] }
-  
-  const ascension = new Date(easter)
-  ascension.setDate(easter.getDate() + 39)
-  holidays[formatDateKey(ascension)] = { name: "Christi Himmelfahrt", states: ["alle"] }
-  
-  const pentecost = new Date(easter)
-  pentecost.setDate(easter.getDate() + 50)
-  holidays[formatDateKey(pentecost)] = { name: "Pfingstmontag", states: ["alle"] }
-  
-  const corpusChristi = new Date(easter)
-  corpusChristi.setDate(easter.getDate() + 60)
-  holidays[formatDateKey(corpusChristi)] = { name: "Fronleichnam", states: ["BW", "BY", "HE", "NW", "RP", "SL"] }
-  
-  return holidays
+  const add = (days: number) => {
+    const d = new Date(easter)
+    d.setDate(easter.getDate() + days)
+    return d
+  }
+
+  return {
+    [formatKey(add(-2))]:  { name: "Karfreitag",          states: ["alle"] },
+    [formatKey(easter)]:   { name: "Ostersonntag",         states: ["BB"] },
+    [formatKey(add(1))]:   { name: "Ostermontag",          states: ["alle"] },
+    [formatKey(add(39))]:  { name: "Christi Himmelfahrt",  states: ["alle"] },
+    [formatKey(add(49))]:  { name: "Pfingstsonntag",       states: ["BB"] },
+    [formatKey(add(50))]:  { name: "Pfingstmontag",        states: ["alle"] },
+    [formatKey(add(60))]:  { name: "Fronleichnam",         states: ["BW", "BY", "HE", "NW", "RP", "SL"] },
+  }
 }
 
-// Cache für Feiertage
-let holidaysCache: Record<number, Record<string, { name: string; states: string[] }>> = {}
+// Cache
+const holidaysCache: Record<number, Record<string, { name: string; states: string[] }>> = {}
 
 export function fetchHolidaysForYear(year: number): Record<string, { name: string; states: string[] }> {
   if (holidaysCache[year]) return holidaysCache[year]
-  
-  const holidaysByDate: Record<string, { name: string; states: string[] }> = {}
-  
+
+  const result: Record<string, { name: string; states: string[] }> = {}
+
   // Feste Feiertage
-  Object.entries(HOLIDAYS).forEach(([key, holiday]) => {
-    holidaysByDate[key] = { name: holiday.name, states: [...holiday.states] }
-  })
-  
-  // Bewegliche Feiertage
-  const movable = getMovableHolidays(year)
-  Object.entries(movable).forEach(([date, holiday]) => {
-    if (!holidaysByDate[date]) {
-      holidaysByDate[date] = { name: holiday.name, states: [] }
+  for (const [key, holiday] of Object.entries(HOLIDAYS)) {
+    result[key] = { name: holiday.name, states: [...holiday.states] }
+  }
+
+  // Bewegliche Feiertage zusammenführen
+  for (const [key, holiday] of Object.entries(getMovableHolidays(year))) {
+    if (!result[key]) {
+      result[key] = { name: holiday.name, states: [] }
     }
-    holiday.states.forEach(state => {
-      if (!holidaysByDate[date].states.includes(state)) {
-        holidaysByDate[date].states.push(state)
-      }
-    })
-  })
-  
-  holidaysCache[year] = holidaysByDate
-  return holidaysByDate
+    for (const s of holiday.states) {
+      if (!result[key].states.includes(s)) result[key].states.push(s)
+    }
+  }
+
+  holidaysCache[year] = result
+  return result
 }
 
-// Feiertage für ein Datum holen (alle Bundesländer anzeigen)
+// Feiertage für ein konkretes Datum zurückgeben
 export function getHolidaysForDate(date: Date): { name: string; states: string[] }[] {
-  const year = date.getFullYear()
-  const key = `${date.getMonth() + 1}-${date.getDate()}`
-  const holidays = fetchHolidaysForYear(year)
-  const holiday = holidays[key]
-  
-  if (!holiday) return []
-  
-  // Bei bundesweiten Feiertagen nur einen Eintrag
-  if (holiday.states.length === 1 && holiday.states[0] === "alle") {
-    return [{ name: holiday.name, states: ["alle"] }]
+  const year  = date.getFullYear()
+  const key   = formatKey(date)              // ← immer zweistellig, kein Bug mehr
+  const all   = fetchHolidaysForYear(year)
+  const entry = all[key]
+
+  if (!entry) return []
+
+  if (entry.states.length === 1 && entry.states[0] === "alle") {
+    return [{ name: entry.name, states: ["alle"] }]
   }
-  
-  // Bei regionalen Feiertagen alle Bundesländer anzeigen
-  return [{ name: holiday.name, states: holiday.states.filter(s => s !== "alle") }]
+
+  return [{ name: entry.name, states: entry.states.filter(s => s !== "alle") }]
 }
 
 export const STATE_NAMES: Record<string, string> = {
-  BY: "Bayern", SN: "Sachsen", BB: "Brandenburg", BW: "Baden-Württemberg",
-  ST: "Sachsen-Anhalt", TH: "Thüringen", MV: "Mecklenburg-Vorpommern",
-  NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz", SL: "Saarland",
-  HE: "Hessen", NI: "Niedersachsen", HH: "Hamburg", HB: "Bremen",
-  BE: "Berlin", SH: "Schleswig-Holstein", alle: "Deutschlandweit",
+  BW: "Baden-Württemberg",
+  BY: "Bayern",
+  BE: "Berlin",
+  BB: "Brandenburg",
+  HB: "Bremen",
+  HH: "Hamburg",
+  HE: "Hessen",
+  MV: "Mecklenburg-Vorpommern",
+  NI: "Niedersachsen",
+  NW: "Nordrhein-Westfalen",
+  RP: "Rheinland-Pfalz",
+  SL: "Saarland",
+  SN: "Sachsen",
+  ST: "Sachsen-Anhalt",
+  SH: "Schleswig-Holstein",
+  TH: "Thüringen",
+  alle: "Deutschlandweit",
 }
